@@ -13,7 +13,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 @InstallIn(SingletonComponent::class)
 object NetworkModel {
 
-    private const val BASE_URL = "https://tukcompass-production-7f2a.up.railway.app/api/"
+    private const val BASE_URL = "http://127.0.0.1:3000/api/"
 
     @Provides
     @Singleton

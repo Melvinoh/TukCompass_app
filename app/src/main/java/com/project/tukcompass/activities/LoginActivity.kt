@@ -54,7 +54,6 @@ class LoginActivity : AppCompatActivity() {
                         sharedPrefManager.saveUser(user)
 
                         Log.d("UserLog", "${user}")
-                        Log.d("TokenLog", "${token}")
 
                         val intent = Intent(this, HomeActivity::class.java)
                         startActivity(intent)

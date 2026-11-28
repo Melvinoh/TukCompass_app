@@ -34,7 +34,7 @@ class ChatFragment : Fragment() {
     private lateinit var binding: FragmentChatBinding
     private lateinit var sharedPrefManager: EncryptedSharedPrefManager
     private val viewModel: ChatsViewModel by viewModels()
-    private val serverUrl = "https://tukcompass-production-7f2a.up.railway.app/"
+    private val serverUrl = "http://127.0.0.1:3000/"
     private var socketConnectedInitiated = false
 
     private var actionMode: ActionMode? = null

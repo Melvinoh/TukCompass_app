@@ -12,7 +12,6 @@ class AuthInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
 
         val token = sharedPrefManager.getToken()
-        Log.d(" Auth tokenLog", "$token")
         val request = chain.request().newBuilder()
             .addHeader("Authorization", "Bearer $token")
             .build()
