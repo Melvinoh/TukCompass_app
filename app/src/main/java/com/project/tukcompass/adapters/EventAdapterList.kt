@@ -35,9 +35,9 @@ class EventAdapterList (
 
         val event = events[position]
         holder.binding.titleTxt.text = event.title
-        holder.binding.dateTxt.text = event.date
+        holder.binding.descriptionTxt.text = event.description
+        holder.binding.dateTxt.text = "${event.date} • ${event.time}"
         holder.binding.locationTxt.text = event.location
-        holder.binding.dateTxt.text = event.time
         Glide.with(holder.itemView.context)
             .load(event.fileUrl)
             .into(holder.binding.profilePic)

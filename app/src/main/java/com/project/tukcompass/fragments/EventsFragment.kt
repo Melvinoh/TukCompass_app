@@ -18,8 +18,9 @@ import com.project.tukcompass.databinding.FragmentEventsBinding
 import com.project.tukcompass.utills.Resource
 import com.project.tukcompass.viewModels.HomeViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.getValue
 
 @AndroidEntryPoint
@@ -45,6 +46,7 @@ class EventsFragment : Fragment() {
 
         viewModel.getEvents()
         observeUpcomingEvents()
+        observerPastEvents()
 
         binding.backBtn.setOnClickListener {
             findNavController().popBackStack()
@@ -56,9 +58,19 @@ class EventsFragment : Fragment() {
         viewModel.events.observe(viewLifecycleOwner) { response ->
             when (response) {
                 is Resource.Success -> {
-                    val events = response.data?.events ?: emptyList()
+                    val allEvents = response.data?.events ?: emptyList()
+                    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 
-                    Log.d("EventLog", "${events}")
+                    val events = allEvents.filter { event ->
+                        val validDate = event.date.matches(
+                            Regex("\\d{4}-\\d{2}-\\d{2}")
+                        )
+
+                        // Keep malformed dates visible rather than silently hiding events.
+                        !validDate || event.date >= today
+                    }
+
+                    Log.d("EventLog", "Upcoming events: $events")
 
                     binding.upcomingEventHolder.layoutManager = LinearLayoutManager(
                         requireContext(),
@@ -92,8 +104,18 @@ class EventsFragment : Fragment() {
         viewModel.events.observe(viewLifecycleOwner) { response ->
             when (response) {
                 is Resource.Success -> {
-                    val events = response.data?.events ?: emptyList()
-                    Log.d("EventLog", "${events}")
+                    val allEvents = response.data?.events ?: emptyList()
+                    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+                    val events = allEvents.filter { event ->
+                        val validDate = event.date.matches(
+                            Regex("\\d{4}-\\d{2}-\\d{2}")
+                        )
+
+                        validDate && event.date < today
+                    }
+
+                    Log.d("EventLog", "Past events: $events")
 
                     binding.pastEventsHolder.layoutManager = LinearLayoutManager(
                         requireContext(),
@@ -103,12 +125,11 @@ class EventsFragment : Fragment() {
                     val adapter = binding.pastEventsHolder.adapter as? EventsAdapter
                     if (adapter == null) {
                         binding.pastEventsHolder.adapter = EventsAdapter(events) { event ->
-                            val fragment = EventDetailsFragment().apply {
-                                arguments = Bundle().apply {
-                                    putParcelable("event", event)
-                                }
-                            }
-                            findNavController().navigate(R.id.eventsFragment)
+                            val bundle = bundleOf("event" to event)
+                            findNavController().navigate(
+                                R.id.eventsDetailsFragment,
+                                bundle
+                            )
                         }
                     } else {
                         adapter.updateEvents(events) // Assuming EventsAdapter has an update method
