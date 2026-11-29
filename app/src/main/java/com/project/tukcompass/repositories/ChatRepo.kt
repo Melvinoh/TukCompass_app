@@ -29,6 +29,19 @@ class ChatRepo @Inject constructor(private val api: Api, private val socketManag
     val incomingMessages: SharedFlow<MessageModel> = socketManager.incomingMessages
     val connected: StateFlow<Boolean> = socketManager.connected
 
+val chatUpdates: SharedFlow<ChatUpdate> = socketManager.chatUpdates
+
+suspend fun markChatRead(chatID: String): Resource<Unit> {
+    return try {
+        val response = api.markChatRead(chatID)
+        if (response.isSuccessful) Resource.Success(Unit)
+        else Resource.Error("Request failed with code ${response.code()}")
+    } catch (e: Exception) {
+        Resource.Error(e.localizedMessage ?: "Unexpected error")
+    }
+}
+
+
     suspend fun getUserChats(): Resource<ChatResponse> {
         return try {
             val response = api.getUserChats()
