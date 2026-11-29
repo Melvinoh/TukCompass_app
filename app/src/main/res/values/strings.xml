@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">TukCompass</string>
+    <string name="app_name" translatable="false">TukCompass 2</string>
     <string name="login" translatable="false">Login</string>
     <string name="signup" translatable="false">Signup</string>
     <string name="password" translatable="false">Password</string>
