@@ -16,6 +16,12 @@ data class UserModels(
     val profileUrl: String = ""
 )
 
+data class UserStatus(
+    val userID: String = "",
+    val online: Boolean = false,
+    val lastSeen: String? = null,
+)
+
 @Parcelize
 data class ContactsModel(
     val userID: String = "",
