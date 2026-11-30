@@ -129,6 +129,10 @@ interface Api {
 
  @GET("chats/getChatMessages/{chatID}")
  suspend fun getChatMessages(@Path("chatID") chatID: String): Response<MessageResponse>
+
+@PATCH("chats/markChatRead/{chatID}")
+suspend fun markChatRead(@Path("chatID") chatID: String): Response<Unit>
+
  @DELETE("chats/deleteChat/{chatID}")
  suspend fun deleteChat(@Path("chatID") chatID: String): Response<DeleteResponse>
 
