@@ -3,43 +3,52 @@ package com.project.tukcompass.viewModels
 import android.content.Context
 import android.net.Uri
 import android.util.Log
-import androidx.core.content.ContentProviderCompat.requireContext
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.project.tukcompass.models.ChatResponse
+import com.project.tukcompass.models.ChatUpdate
 import com.project.tukcompass.models.DeleteResponse
 import com.project.tukcompass.models.MessageModel
 import com.project.tukcompass.models.MessageResponse
-import com.project.tukcompass.models.SendMessage
 import com.project.tukcompass.models.SendRes
-
-
 import com.project.tukcompass.repositories.ChatRepo
 import com.project.tukcompass.utills.EncryptedSharedPrefManager
 import com.project.tukcompass.utills.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
-class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val sharedPrefManager: EncryptedSharedPrefManager) : ViewModel(){
+class ChatsViewModel @Inject constructor(
+    private val repo: ChatRepo,
+    private val sharedPrefManager: EncryptedSharedPrefManager
+) : ViewModel() {
 
-    private var _chats = MutableLiveData<Resource<ChatResponse>>()
+    // ---------- Chat list ----------
+
+    private val _chats = MutableLiveData<Resource<ChatResponse>>()
     val chats: LiveData<Resource<ChatResponse>> = _chats
+
+    // The chat the user opened from the list (set by ChatFragment, cleared in onResume)
+    var openChatID: String? = null
+
+    // ---------- Messages ----------
+
     private val _messages = MutableLiveData<Resource<List<MessageModel>>>()
     val messages: LiveData<Resource<List<MessageModel>>> = _messages
-    private val _sendResponse= MutableLiveData<SendRes>()
-    val sendResponse: LiveData<SendRes> get() = _sendResponse
-    private val _messageResponse= MutableLiveData<MessageResponse>()
+
+    private val _messageResponse = MutableLiveData<MessageResponse>()
     val messageResponse: LiveData<MessageResponse> get() = _messageResponse
-    val connected: StateFlow<Boolean> = repo.connected
-    private var messagesJob: Job? = null
+
+    private val _sendResponse = MutableLiveData<SendRes>()
+    val sendResponse: LiveData<SendRes> get() = _sendResponse
+
+    // ---------- Delete ----------
 
     private val _deleteChatResult = MutableLiveData<Resource<DeleteResponse>>()
     val deleteChatResult: LiveData<Resource<DeleteResponse>> = _deleteChatResult
@@ -47,11 +56,21 @@ class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val s
     private val _deleteMessageResult = MutableLiveData<Resource<DeleteResponse>>()
     val deleteMessageResult: LiveData<Resource<DeleteResponse>> = _deleteMessageResult
 
+    // ---------- Socket ----------
+
+    val connected: StateFlow<Boolean> = repo.connected
+    private var messagesJob: Job? = null
+    private var updatesJob: Job? = null
 
     fun connectSocket(baseUrl: String, token: String) {
         repo.connectSocket(baseUrl, token)
         startCollectingIncoming()
+        startCollectingChatUpdates()
     }
+
+    fun joinChat(chatId: String) = repo.joinChat(chatId)
+
+    // Live messages for the chat screen ("new_message")
     private fun startCollectingIncoming() {
         if (messagesJob?.isActive == true) return
         messagesJob = viewModelScope.launch {
@@ -60,6 +79,8 @@ class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val s
                 when (current) {
                     is Resource.Success -> {
                         val updatedList = current.data.toMutableList()
+
+                        // Replace our optimistic "temp_" copy with the real message
                         val optimisticIndex = updatedList.indexOfFirst {
                             it.messageID.startsWith("temp_") &&
                                     it.senderID == msg.senderID &&
@@ -67,31 +88,62 @@ class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val s
                         }
                         if (optimisticIndex != -1) {
                             updatedList[optimisticIndex] = msg
-                            Log.d(
-                                "ChatsViewModel",
-                                "✅ Replaced optimistic msg at $optimisticIndex with ${msg.messageContent}"
-                            )
-                        } else {
+                        } else if (updatedList.none { it.messageID == msg.messageID }) {
                             updatedList.add(msg)
-                            Log.d("ChatsViewModel", "✅ Added incoming msg: ${msg.messageContent}")
                         }
                         _messages.value = Resource.Success(updatedList)
-                        Log.d("ChatsViewModel", "📩 messages LiveData: ${_messages.value}")
-                        loadMessages(msg.chatID)
                     }
-
                     else -> {
                         _messages.value = Resource.Success(listOf(msg))
-                        loadMessages(msg.chatID)
                     }
                 }
+                // Reload from the server (this also marks the chat as read)
+                loadMessages(msg.chatID)
             }
         }
     }
 
+    // Live updates for the chat list ("chat_updated")
+    private fun startCollectingChatUpdates() {
+        if (updatesJob?.isActive == true) return
+        updatesJob = viewModelScope.launch {
+            repo.chatUpdates.collect { update -> applyChatUpdate(update) }
+        }
+    }
 
-    fun joinChat(chatId: String) = repo.joinChat(chatId)
-    fun getUserchats(){
+    private fun applyChatUpdate(update: ChatUpdate) {
+        val current = _chats.value
+        if (current !is Resource.Success) return
+
+        val list = current.data.chats.toMutableList()
+        val index = list.indexOfFirst { it.chatID == update.chatID }
+
+        // Brand-new chat that isn't in the list yet: reload from the server
+        if (index == -1) {
+            getUserchats()
+            return
+        }
+
+        val isMine = update.senderID == sharedPrefManager.getUser()?.userID
+        val isOpen = update.chatID == openChatID
+
+        val old = list.removeAt(index)
+        list.add(
+            0, // move to the top, like WhatsApp
+            old.copy(
+                message = update.message,
+                lastMessageTime = update.lastMessageTime,
+                unreadCount = if (isMine || isOpen) 0 else old.unreadCount + 1
+            )
+        )
+        _chats.value = Resource.Success(current.data.copy(chats = list))
+
+        if (isOpen && !isMine) markChatRead(update.chatID)
+    }
+
+    // ---------- Chat list actions ----------
+
+    fun getUserchats() {
         viewModelScope.launch {
             _chats.value = Resource.Loading
             val response = repo.getUserChats()
@@ -99,40 +151,56 @@ class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val s
         }
     }
 
+    // Removes the unread badge instantly, before the server round-trip
+    fun clearUnread(chatID: String) {
+        val current = _chats.value
+        if (current !is Resource.Success) return
+
+        val list = current.data.chats.map {
+            if (it.chatID == chatID) it.copy(unreadCount = 0) else it
+        }
+        _chats.value = Resource.Success(current.data.copy(chats = list))
+    }
+
+    fun markChatRead(chatID: String) {
+        viewModelScope.launch { repo.markChatRead(chatID) }
+    }
+
     fun deleteChat(chatId: String) {
         _deleteChatResult.value = Resource.Loading
         viewModelScope.launch {
-            getUserchats()
-            _deleteChatResult.value = repo.deleteChat(chatId)
+            val result = repo.deleteChat(chatId)
+            _deleteChatResult.value = result
+            // Refresh AFTER the delete finished (it used to run before it)
+            if (result is Resource.Success) getUserchats()
         }
     }
-    fun deleteMessage(messageID: String, chatID: String) {
-        _deleteChatResult.value = Resource.Loading
-        viewModelScope.launch {
-            _deleteChatResult.value = repo.deleteMessage(messageID)
-            loadMessages(chatID)
-        }
-    }
+
+    // ---------- Messages ----------
+
     fun loadMessages(chatID: String) {
         viewModelScope.launch {
-            _messages.value = Resource.Loading
+            // Only show the loading state on the first load, so the list
+            // doesn't blank out every time a new message arrives
+            if (_messages.value !is Resource.Success) {
+                _messages.value = Resource.Loading
+            }
             try {
-                val res = repo.getChatMessages(chatID)
-                Log.d("ChatsViewModel", "History response: $res")
-
-                when (res) {
-
+                when (val res = repo.getChatMessages(chatID)) {
                     is Resource.Success -> {
                         _messages.value = Resource.Success(res.data.messages)
                         _messageResponse.value = res.data
                     }
                     is Resource.Error -> {
-                        _messages.value = Resource.Error(res.message)
+                        // Keep showing the old messages if we already have some
+                        if (_messages.value !is Resource.Success) {
+                            _messages.value = Resource.Error(res.message)
+                        }
                     }
                     else -> {}
                 }
-            }catch (e: Exception){
-                Log.e("AddComment", "Exception: ${e.message}")
+            } catch (e: Exception) {
+                Log.e("ChatsViewModel", "loadMessages exception: ${e.message}")
             }
         }
     }
@@ -141,49 +209,84 @@ class ChatsViewModel@Inject constructor(private val repo: ChatRepo,private val s
         receiverID: String,
         type: String,
         message: String,
-        chatName: String,
-        chatAvatar: String,
+        chatName: String? = null,
+        chatAvatar: String? = null,
         imageUri: Uri?,
         context: Context
     ) {
         val userID = sharedPrefManager.getUser()?.userID ?: "unknown_user"
+        val tempID = "temp_${System.currentTimeMillis()}"
+
+        // Show the message immediately, BEFORE the network call.
+        // createdAt is ISO like the server's, so the time formatter works on it.
+        val optimisticMessage = MessageModel(
+            messageID = tempID,
+            createdAt = Instant.now().toString(),
+            chatID = "",
+            messageContent = message,
+            mediaUrl = imageUri?.toString(),
+            senderID = userID,
+            senderName = "You",
+            profileUrl = ""
+        )
+        addMessage(optimisticMessage)
+
         viewModelScope.launch {
             try {
-                val result = repo.sendMessage(receiverID, type, message, chatName, chatAvatar, imageUri, context)
-                Log.d("ChatsViewModel", "Send response: $result")
-                val optimisticMessage = MessageModel(
-                    messageID = "temp_${System.currentTimeMillis()}",
-                    createdAt = System.currentTimeMillis().toString(),
-                    chatID = "",
-                    messageContent = message,
-                    mediaUrl = imageUri?.toString() ?: "",
-                    senderID = userID,
-                    senderName = "You",
-                    profileUrl = ""
-                )
-                val updatedList = when (val current = _messages.value) {
-                    is Resource.Success -> current.data.toMutableList().apply { add(optimisticMessage) }
-                    else -> listOf(optimisticMessage)
-                }
-                _messages.value = Resource.Success(updatedList)
-                Log.d("ChatsViewModel", "✉️ Optimistic message added: $optimisticMessage")
+                when (val result = repo.sendMessage(
+                    receiverID, type, message, chatName, chatAvatar, imageUri, context
+                )) {
+                    is Resource.Success -> {
+                        _sendResponse.value = result.data
 
-                if (result is Resource.Success) {
-                    _sendResponse.value = result.data
-                } else if (result is Resource.Error) {
-                    Log.e("ChatsViewModel", "❌ Send message error: ${result.message}")
+                        // If the socket didn't swap the temp message for the real one
+                        // (e.g. a brand-new chat we haven't joined yet), reload
+                        val stillTemp = (_messages.value as? Resource.Success)
+                            ?.data?.any { it.messageID == tempID } == true
+                        val realChatID = result.data.data.chatID
+                        if (stillTemp && realChatID.isNotEmpty()) {
+                            joinChat(realChatID)
+                            loadMessages(realChatID)
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e("ChatsViewModel", "Send message error: ${result.message}")
+                        removeMessage(tempID)   // the send failed, so take it back out
+                    }
+                    else -> {}
                 }
-
             } catch (e: Exception) {
                 Log.e("ChatsViewModel", "Exception sending message: ${e.message}")
+                removeMessage(tempID)
             }
         }
     }
+
+    fun deleteMessage(messageID: String, chatID: String) {
+        _deleteMessageResult.value = Resource.Loading   // was _deleteChatResult by mistake
+        viewModelScope.launch {
+            _deleteMessageResult.value = repo.deleteMessage(messageID)
+            loadMessages(chatID)
+        }
+    }
+
+    private fun addMessage(message: MessageModel) {
+        val updated = when (val current = _messages.value) {
+            is Resource.Success -> current.data + message
+            else -> listOf(message)
+        }
+        _messages.value = Resource.Success(updated)
+    }
+
+    private fun removeMessage(messageID: String) {
+        val current = _messages.value
+        if (current is Resource.Success) {
+            _messages.value = Resource.Success(current.data.filter { it.messageID != messageID })
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         repo.disconnectSocket()
     }
 }
-
-
-
