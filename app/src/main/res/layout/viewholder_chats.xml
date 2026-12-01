@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:paddingHorizontal="16dp"
     android:paddingVertical="12dp"
-    android:background="?attr/selectableItemBackground">
+    android:background="@drawable/bg_chat_item">
 
     <!-- Avatar -->
     <de.hdodenhof.circleimageview.CircleImageView
