@@ -1,8 +1,8 @@
 package com.project.tukcompass.socket
 
 import android.util.Log
+import com.project.tukcompass.models.ChatUpdate
 import com.project.tukcompass.models.MessageModel
-import com.project.tukcompass.models.SendMessage
 import io.socket.client.IO
 import io.socket.client.Socket
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -14,26 +14,46 @@ import javax.inject.Singleton
 
 @Singleton
 class SocketManager {
+
     private var socket: Socket? = null
+
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected
+
+    // Live messages for the open chat screen ("new_message")
     private val _incomingMessages = MutableSharedFlow<MessageModel>(extraBufferCapacity = 64)
     val incomingMessages: SharedFlow<MessageModel> = _incomingMessages
 
+    // Live updates for the chat list ("chat_updated")
+    private val _chatUpdates = MutableSharedFlow<ChatUpdate>(extraBufferCapacity = 64)
+    val chatUpdates: SharedFlow<ChatUpdate> = _chatUpdates
+
+    // Chat rooms we joined, so we can re-join them after a reconnect
+    private val joinedChats = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    // org.json returns the text "null" for a JSON null, so use this for nullable fields
+    private fun JSONObject.stringOrNull(key: String): String? =
+        if (isNull(key)) null else optString(key)
+
     fun connect(baseUrl: String, token: String) {
-        if (socket?.connected() == true) return
+        // Already connected or connecting: don't create a second socket
+        if (socket != null) return
 
         val opts = IO.Options().apply {
             reconnection = true
             reconnectionAttempts = Int.MAX_VALUE
             reconnectionDelay = 1000
+            forceNew = true   // never reuse a cached connection (and an old user's token)
             query = "token=$token"
         }
-        socket = IO.socket(baseUrl,opts)
+        socket = IO.socket(baseUrl, opts)
 
         socket?.on(Socket.EVENT_CONNECT) {
             Log.d("SocketManager", "✅ Connected")
             _connected.tryEmit(true)
+
+            // A reconnect gives a brand-new server socket with no rooms, so join them again
+            joinedChats.forEach { socket?.emit("join_chat", it) }
         }
 
         socket?.on(Socket.EVENT_DISCONNECT) {
@@ -42,67 +62,68 @@ class SocketManager {
         }
 
         socket?.on("new_message") { args ->
-
-            Log.d("SocketManager", "✅ New message: $args")
-            Log.d("SocketManager", "🔥 Raw args count: ${args.size}")
-            args.forEachIndexed { index, any ->
-                Log.d("SocketManager", "🔥 Arg[$index]: type=${any?.javaClass?.name}, value=$any")
-            }
-
             try {
                 val wrapper = args.firstOrNull() as? JSONObject
                 val json = wrapper?.optJSONObject("newMessage")
-                Log.d("SocketManager", "✅ New message: $json")
                 if (json != null) {
                     val msg = MessageModel(
                         messageID = json.optString("messageID", ""),
                         createdAt = json.optString("createdAt", ""),
                         chatID = json.optString("chatID", ""),
-                        messageContent = json.optString("messageContent", ""),
-                        mediaUrl = json.optString("mediaUrl", ""),
+                        messageContent = json.stringOrNull("messageContent"),
+                        mediaUrl = json.stringOrNull("mediaUrl"),
                         senderID = json.optString("senderID", ""),
                         senderName = json.optString("senderName", ""),
-                        profileUrl = json.optString("profileUrl", "")
+                        profileUrl = json.stringOrNull("profileUrl")
                     )
-                    Log.d("SocketManager", "✅ New message: $msg")
                     _incomingMessages.tryEmit(msg)
                 }
-
             } catch (e: Exception) {
                 Log.e("SocketManager", "Error parsing new_message: ${e.message}")
             }
         }
+
+        socket?.on("chat_updated") { args ->
+            try {
+                val json = args.firstOrNull() as? JSONObject
+                if (json != null) {
+                    _chatUpdates.tryEmit(
+                        ChatUpdate(
+                            chatID = json.optString("chatID", ""),
+                            message = json.optString("message", ""),
+                            lastMessageTime = json.optString("lastMessageTime", ""),
+                            senderID = json.optString("senderID", ""),
+                            senderName = json.optString("senderName", "")
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("SocketManager", "Error parsing chat_updated: ${e.message}")
+            }
+        }
+
         socket?.on(Socket.EVENT_CONNECT_ERROR) { args ->
             Log.e("SocketManager", "❌ Connection error: ${args.joinToString()}")
         }
+
         socket?.connect()
     }
 
     fun disconnect() {
         socket?.disconnect()
         socket?.off()
+        joinedChats.clear()
         socket = null
         _connected.tryEmit(false)
     }
 
     fun joinChat(chatId: String) {
-        val payload = chatId
-        socket?.emit("join_chat", payload)
-        Log.d("SocketManager", "✅ sending chatID: $payload")
+        joinedChats.add(chatId)
+        socket?.emit("join_chat", chatId)
     }
 
-//    fun sendMessage(out: SendMessage) {
-//        val obj = JSONObject().apply {
-//            put("receiverID", out.receiverID)
-//            put("type", out.type)
-//            put("message", out.message)
-//            out.chatName?.let { put("chatName", it) }       // keep chatName under chatName
-//            out.chatAvatar?.let { put("chatAvatar", it) }   // keep chatAvatar under chatAvatar
-//            if (out.file.isNotBlank()) put("file", out.file) // if you pass file URL/string
-//        }
-//        socket?.emit("send_message", obj)
-//    }
+    fun leaveChat(chatId: String) {
+        joinedChats.remove(chatId)
+        socket?.emit("leave_chat", chatId)
+    }
 }
-
-
-
