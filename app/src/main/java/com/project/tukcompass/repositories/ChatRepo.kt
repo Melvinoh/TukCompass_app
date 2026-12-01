@@ -47,7 +47,6 @@ class ChatRepo @Inject constructor(
     fun joinChat(chatId: String) = socketManager.joinChat(chatId)
 
     fun leaveChat(chatId: String) = socketManager.leaveChat(chatId)
-    
 
     // ---------- Chats ----------
 
