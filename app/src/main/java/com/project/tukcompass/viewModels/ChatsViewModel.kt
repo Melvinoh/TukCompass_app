@@ -289,6 +289,5 @@ class ChatsViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        repo.disconnectSocket()
     }
 }
