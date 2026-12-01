@@ -62,15 +62,25 @@ class ChatsViewModel @Inject constructor(
     private var messagesJob: Job? = null
     private var updatesJob: Job? = null
 
+    // Called by ChatFragment. Only the chat list listens for "chat_updated" here.
+    // Live messages are started separately by the message screen.
     fun connectSocket(baseUrl: String, token: String) {
         repo.connectSocket(baseUrl, token)
-        startCollectingIncoming()
         startCollectingChatUpdates()
     }
 
+    // Call from your logout code. The ViewModel no longer disconnects the shared socket,
+    // because the message screen's ViewModel was killing the chat list's connection.
+    fun disconnectSocket() = repo.disconnectSocket()
+
     fun joinChat(chatId: String) = repo.joinChat(chatId)
-    
+
     fun leaveChat(chatId: String) = repo.leaveChat(chatId)
+
+    // Called by MessageFragment so live messages appear on the chat screen
+    fun startListeningForMessages() {
+        startCollectingIncoming()
+    }
 
     // Live messages for the chat screen ("new_message")
     private fun startCollectingIncoming() {
@@ -265,7 +275,7 @@ class ChatsViewModel @Inject constructor(
     }
 
     fun deleteMessage(messageID: String, chatID: String) {
-        _deleteMessageResult.value = Resource.Loading   // was _deleteChatResult by mistake
+        _deleteMessageResult.value = Resource.Loading
         viewModelScope.launch {
             _deleteMessageResult.value = repo.deleteMessage(messageID)
             loadMessages(chatID)
@@ -287,7 +297,6 @@ class ChatsViewModel @Inject constructor(
         }
     }
 
-    override fun onCleared() {
-        super.onCleared()
-    }
+    // No repo.disconnectSocket() here any more: the socket is shared by every screen.
+    // Disconnect it on logout with disconnectSocket().
 }
