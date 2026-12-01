@@ -69,6 +69,8 @@ class ChatsViewModel @Inject constructor(
     }
 
     fun joinChat(chatId: String) = repo.joinChat(chatId)
+    
+    fun leaveChat(chatId: String) = repo.leaveChat(chatId)
 
     // Live messages for the chat screen ("new_message")
     private fun startCollectingIncoming() {
