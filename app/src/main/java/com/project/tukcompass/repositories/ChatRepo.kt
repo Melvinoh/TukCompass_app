@@ -8,9 +8,12 @@ import com.project.tukcompass.Api
 import com.project.tukcompass.models.ChatResponse
 import com.project.tukcompass.models.ChatUpdate
 import com.project.tukcompass.models.DeleteResponse
+import com.project.tukcompass.models.MessageDeleted
 import com.project.tukcompass.models.MessageModel
 import com.project.tukcompass.models.MessageResponse
+import com.project.tukcompass.models.MessageStatusUpdate
 import com.project.tukcompass.models.SendRes
+import com.project.tukcompass.models.UserPresence
 import com.project.tukcompass.socket.SocketManager
 import com.project.tukcompass.utills.Resource
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +37,9 @@ class ChatRepo @Inject constructor(
 
     val incomingMessages: SharedFlow<MessageModel> = socketManager.incomingMessages
     val chatUpdates: SharedFlow<ChatUpdate> = socketManager.chatUpdates
+    val deletedMessages: SharedFlow<MessageDeleted> = socketManager.deletedMessages
+    val statusUpdates: SharedFlow<MessageStatusUpdate> = socketManager.statusUpdates
+    val presence: SharedFlow<UserPresence> = socketManager.presence
     val connected: StateFlow<Boolean> = socketManager.connected
 
     fun connectSocket(serverUrl: String, token: String) {
@@ -47,6 +53,9 @@ class ChatRepo @Inject constructor(
     fun joinChat(chatId: String) = socketManager.joinChat(chatId)
 
     fun leaveChat(chatId: String) = socketManager.leaveChat(chatId)
+
+    fun requestPresence(userID: String, onResult: (UserPresence) -> Unit) =
+        socketManager.requestPresence(userID, onResult)
 
     // ---------- Chats ----------
 
@@ -197,7 +206,6 @@ class ChatRepo @Inject constructor(
     // ---------- Helpers ----------
 
     // Works with any content:// URI (gallery, camera, documents) on every Android version.
-    // The old MediaStore.Images.Media.DATA lookup returns nothing on Android 10+.
     private fun copyUriToCache(context: Context, uri: Uri): File? {
         return try {
             val name = queryDisplayName(context, uri)
