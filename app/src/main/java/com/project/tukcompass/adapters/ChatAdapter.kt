@@ -10,6 +10,7 @@ import com.bumptech.glide.Glide
 import com.project.tukcompass.R
 import com.project.tukcompass.databinding.ViewholderChatsBinding
 import com.project.tukcompass.models.ChatModel
+import com.project.tukcompass.utills.statusIconRes
 import com.project.tukcompass.utills.toChatTimeLabel
 
 class ChatAdapter(
@@ -50,6 +51,12 @@ class ChatAdapter(
             else -> ""
         }
         b.time.text = chat.lastMessageTime.toChatTimeLabel()
+
+        // Tick before the preview text, only when the last message is mine
+        b.text.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            statusIconRes(chat.lastMessageStatus), 0, 0, 0
+        )
+        b.text.compoundDrawablePadding = (4 * ctx.resources.displayMetrics.density).toInt()
 
         if (chat.unreadCount > 0) {
             b.lable.visibility = View.VISIBLE
