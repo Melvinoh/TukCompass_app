@@ -12,10 +12,13 @@ import com.project.tukcompass.models.ChatUpdate
 import com.project.tukcompass.models.DeleteResponse
 import com.project.tukcompass.models.MessageModel
 import com.project.tukcompass.models.MessageResponse
+import com.project.tukcompass.models.MessageStatusUpdate
 import com.project.tukcompass.models.SendRes
+import com.project.tukcompass.models.UserPresence
 import com.project.tukcompass.repositories.ChatRepo
 import com.project.tukcompass.utills.EncryptedSharedPrefManager
 import com.project.tukcompass.utills.Resource
+import com.project.tukcompass.utills.statusRank
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -56,20 +59,31 @@ class ChatsViewModel @Inject constructor(
     private val _deleteMessageResult = MutableLiveData<Resource<DeleteResponse>>()
     val deleteMessageResult: LiveData<Resource<DeleteResponse>> = _deleteMessageResult
 
+    // ---------- Online / last seen of the person whose chat is open ----------
+
+    private val _presence = MutableLiveData<UserPresence>()
+    val presence: LiveData<UserPresence> = _presence
+    private var watchedUserID: String? = null
+
     // ---------- Socket ----------
 
     val connected: StateFlow<Boolean> = repo.connected
     private var messagesJob: Job? = null
     private var updatesJob: Job? = null
+    private var deletionsJob: Job? = null
+    private var statusJob: Job? = null
+    private var presenceJob: Job? = null
 
-    // Called by ChatFragment. Only the chat list listens for "chat_updated" here.
+    // Called by ChatFragment. The chat list listens for list updates, deletions and ticks.
     // Live messages are started separately by the message screen.
     fun connectSocket(baseUrl: String, token: String) {
         repo.connectSocket(baseUrl, token)
         startCollectingChatUpdates()
+        startCollectingDeletions()
+        startCollectingStatusUpdates()
     }
 
-    // Call from your logout code. The ViewModel no longer disconnects the shared socket,
+    // Call from your logout code. The ViewModel doesn't disconnect the shared socket,
     // because the message screen's ViewModel was killing the chat list's connection.
     fun disconnectSocket() = repo.disconnectSocket()
 
@@ -77,9 +91,11 @@ class ChatsViewModel @Inject constructor(
 
     fun leaveChat(chatId: String) = repo.leaveChat(chatId)
 
-    // Called by MessageFragment so live messages appear on the chat screen
+    // Called by MessageFragment so live messages, deletions and ticks appear on the chat screen
     fun startListeningForMessages() {
         startCollectingIncoming()
+        startCollectingDeletions()
+        startCollectingStatusUpdates()
     }
 
     // Live messages for the chat screen ("new_message")
@@ -115,6 +131,66 @@ class ChatsViewModel @Inject constructor(
         }
     }
 
+    // A message was deleted by its sender: drop it from the open chat screen
+    // and refresh the chat list (its last message may have changed)
+    private fun startCollectingDeletions() {
+        if (deletionsJob?.isActive == true) return
+        deletionsJob = viewModelScope.launch {
+            repo.deletedMessages.collect { event ->
+                val current = _messages.value
+                if (current is Resource.Success) {
+                    _messages.value = Resource.Success(
+                        current.data.filter { it.messageID != event.messageID }
+                    )
+                }
+                if (_chats.value is Resource.Success) getUserchats()
+            }
+        }
+    }
+
+    // The other person's phone got / opened my messages: move the ticks forward
+    private fun startCollectingStatusUpdates() {
+        if (statusJob?.isActive == true) return
+        statusJob = viewModelScope.launch {
+            repo.statusUpdates.collect { event -> applyStatusUpdate(event) }
+        }
+    }
+
+    private fun applyStatusUpdate(event: MessageStatusUpdate) {
+        val myID = sharedPrefManager.getUser()?.userID ?: return
+        val newRank = statusRank(event.status)
+
+        // Open chat screen: upgrade MY messages in that chat
+        val msgs = _messages.value
+        if (msgs is Resource.Success) {
+            var changed = false
+            val updated = msgs.data.map {
+                if (it.chatID == event.chatID && it.senderID == myID &&
+                    statusRank(it.status) < newRank
+                ) {
+                    changed = true
+                    it.copy(status = event.status)
+                } else it
+            }
+            if (changed) _messages.value = Resource.Success(updated)
+        }
+
+        // Chat list: upgrade the tick on the last message (only set when it's mine)
+        val list = _chats.value
+        if (list is Resource.Success) {
+            var changed = false
+            val updated = list.data.chats.map {
+                if (it.chatID == event.chatID && it.lastMessageStatus != null &&
+                    statusRank(it.lastMessageStatus) < newRank
+                ) {
+                    changed = true
+                    it.copy(lastMessageStatus = event.status)
+                } else it
+            }
+            if (changed) _chats.value = Resource.Success(list.data.copy(chats = updated))
+        }
+    }
+
     // Live updates for the chat list ("chat_updated")
     private fun startCollectingChatUpdates() {
         if (updatesJob?.isActive == true) return
@@ -130,7 +206,7 @@ class ChatsViewModel @Inject constructor(
         val list = current.data.chats.toMutableList()
         val index = list.indexOfFirst { it.chatID == update.chatID }
 
-        // Brand-new chat that isn't in the list yet: reload from the server
+        // Brand-new chat (or one I deleted) that isn't in the list: reload from the server
         if (index == -1) {
             getUserchats()
             return
@@ -145,12 +221,37 @@ class ChatsViewModel @Inject constructor(
             old.copy(
                 message = update.message,
                 lastMessageTime = update.lastMessageTime,
+                lastMessageStatus = if (isMine) "sent" else null,
                 unreadCount = if (isMine || isOpen) 0 else old.unreadCount + 1
             )
         )
         _chats.value = Resource.Success(current.data.copy(chats = list))
 
         if (isOpen && !isMine) markChatRead(update.chatID)
+    }
+
+    // ---------- Online / last seen ----------
+
+    // Start showing "online" / "last seen" for this person on the chat screen
+    fun watchPresence(userID: String) {
+        watchedUserID = userID
+
+        // First answer from the server...
+        repo.requestPresence(userID) { result ->
+            if (result.userID == watchedUserID) _presence.postValue(result)
+        }
+
+        // ...then live changes while the screen is open
+        if (presenceJob?.isActive == true) return
+        presenceJob = viewModelScope.launch {
+            repo.presence.collect { p ->
+                if (p.userID == watchedUserID) _presence.value = p
+            }
+        }
+    }
+
+    fun stopWatchingPresence() {
+        watchedUserID = null
     }
 
     // ---------- Chat list actions ----------
@@ -183,7 +284,7 @@ class ChatsViewModel @Inject constructor(
         viewModelScope.launch {
             val result = repo.deleteChat(chatId)
             _deleteChatResult.value = result
-            // Refresh AFTER the delete finished (it used to run before it)
+            // Refresh AFTER the delete finished
             if (result is Resource.Success) getUserchats()
         }
     }
@@ -229,7 +330,7 @@ class ChatsViewModel @Inject constructor(
         val userID = sharedPrefManager.getUser()?.userID ?: "unknown_user"
         val tempID = "temp_${System.currentTimeMillis()}"
 
-        // Show the message immediately, BEFORE the network call.
+        // Show the message immediately (with a clock), BEFORE the network call.
         // createdAt is ISO like the server's, so the time formatter works on it.
         val optimisticMessage = MessageModel(
             messageID = tempID,
@@ -239,7 +340,8 @@ class ChatsViewModel @Inject constructor(
             mediaUrl = imageUri?.toString(),
             senderID = userID,
             senderName = "You",
-            profileUrl = ""
+            profileUrl = "",
+            status = "sending"
         )
         addMessage(optimisticMessage)
 
@@ -297,6 +399,6 @@ class ChatsViewModel @Inject constructor(
         }
     }
 
-    // No repo.disconnectSocket() here any more: the socket is shared by every screen.
+    // No repo.disconnectSocket() here: the socket is shared by every screen.
     // Disconnect it on logout with disconnectSocket().
 }
