@@ -71,9 +71,3 @@ data class ChatUpdate(
     val senderName: String = "",
 )
 
-// "user_status": for the message screen header (online / last seen)
-data class UserStatus(
-    val userID: String = "",
-    val online: Boolean = false,
-    val lastSeen: String? = null,
-)
