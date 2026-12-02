@@ -74,6 +74,15 @@ class MessageFragment : Fragment() {
         binding.chatMessagesRecyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.chatMessagesRecyclerView.adapter = adapter
 
+        // NEW: when the keyboard opens the list gets shorter, so stay on the latest message
+        binding.chatMessagesRecyclerView.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
+            if (bottom < oldBottom && adapter.itemCount > 0) {
+                binding.chatMessagesRecyclerView.post {
+                    binding.chatMessagesRecyclerView.scrollToPosition(adapter.itemCount - 1)
+                }
+            }
+        }
+
         binding.emptyState.visibility = View.GONE
 
         // This screen has its own ViewModel, so it must start listening for live
@@ -111,9 +120,19 @@ class MessageFragment : Fragment() {
             when (resource) {
                 is Resource.Success -> {
                     val results = resource.data ?: emptyList()
+
+                    // UPDATED: only jump to the bottom if you were already there,
+                    // or if you just sent a message
+                    val lm = binding.chatMessagesRecyclerView.layoutManager as LinearLayoutManager
+                    val wasAtBottom = adapter.itemCount == 0 ||
+                            lm.findLastVisibleItemPosition() >= adapter.itemCount - 2
+
                     adapter.submitList(results)
-                    if (results.isNotEmpty()) {
-                        binding.chatMessagesRecyclerView.scrollToPosition(results.size - 1)
+
+                    if (results.isNotEmpty() &&
+                        (wasAtBottom || results.last().senderID == user.userID)
+                    ) {
+                        binding.chatMessagesRecyclerView.scrollToPosition(adapter.itemCount - 1)
                     }
                 }
                 is Resource.Error -> {
