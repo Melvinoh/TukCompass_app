@@ -12,6 +12,7 @@ import com.project.tukcompass.databinding.ViewholderDateBinding
 import com.project.tukcompass.databinding.ViewholderReceiverBinding
 import com.project.tukcompass.databinding.ViewholderSenderBinding
 import com.project.tukcompass.models.MessageModel
+import com.project.tukcompass.utills.statusIconRes
 import com.project.tukcompass.utills.toHeaderLabel
 import com.project.tukcompass.utills.toLocalDateOrNull
 import com.project.tukcompass.utills.toMessageTimeLabel
@@ -100,6 +101,15 @@ class MessageAdapter(
         fun bind(message: MessageModel, isSelected: Boolean) {
             binding.root.isActivated = isSelected
             bindMessageContent(binding.textMessage, binding.imageMedia, binding.textTime, message)
+
+            // Clock / one grey tick / two grey ticks / two blue ticks
+            val icon = statusIconRes(message.status)
+            if (icon != 0) {
+                binding.imageStatus.visibility = View.VISIBLE
+                binding.imageStatus.setImageResource(icon)
+            } else {
+                binding.imageStatus.visibility = View.GONE
+            }
         }
     }
 
@@ -139,6 +149,7 @@ class MessageAdapter(
                 }
             }
 
+            // Includes the status, so a tick that changes redraws its row
             override fun areContentsTheSame(o: Int, n: Int) = oldItems[o] == newItems[n]
         })
 
