@@ -117,10 +117,13 @@ class MessageFragment : Fragment() {
                 .into(binding.profilePic)
         }
 
-        // Online / last seen under the name
+        // Online / last seen under the name (green for online, grey for last seen)
         viewModel.presence.observe(viewLifecycleOwner) { p ->
             val label = if (p.online) "online" else p.lastSeen.toLastSeenLabel()
             binding.statusTxt.text = label
+            binding.statusTxt.setTextColor(
+                if (p.online) 0xFF4CAF50.toInt() else 0xFF8696A0.toInt()
+            )
             binding.statusTxt.visibility = if (label.isEmpty()) View.GONE else View.VISIBLE
         }
 
@@ -273,44 +276,3 @@ class MessageFragment : Fragment() {
                     awaitingDelete = true
                     selected.forEach {
                         viewModel.deleteMessage(it.messageID, it.chatID)
-                    }
-
-                    mode?.finish()
-                    true
-                }
-                R.id.action_forward -> {
-                    val selected = adapter.getSelectedMessages()
-                    Toast.makeText(
-                        requireContext(),
-                        "Forward ${selected.size} messages",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    mode?.finish()
-                    true
-                }
-                else -> false
-            }
-        }
-
-        override fun onDestroyActionMode(mode: ActionMode?) {
-            adapter.clearSelection()
-            actionMode = null
-            binding.topBar.visibility = View.VISIBLE
-        }
-    }
-
-    override fun onDestroyView() {
-        viewModel.stopWatchingPresence()
-        actionMode?.finish()
-        // Leave the chat room. Otherwise live events for this chat keep arriving after
-        // you leave, and reloading them marks the chat as read on the server.
-        currentChatID?.let { viewModel.leaveChat(it) }
-        super.onDestroyView()
-    }
-
-    companion object {
-        fun newInstance(chat: ChatModel) = MessageFragment().apply {
-            arguments = bundleOf("chat" to chat)
-        }
-    }
-}
