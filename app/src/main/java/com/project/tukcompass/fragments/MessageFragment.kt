@@ -25,6 +25,7 @@ import com.project.tukcompass.models.ChatModel
 import com.project.tukcompass.models.ContactsModel
 import com.project.tukcompass.utills.EncryptedSharedPrefManager
 import com.project.tukcompass.utills.Resource
+import com.project.tukcompass.utills.toLastSeenLabel
 import com.project.tukcompass.viewModels.ChatsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.filter
@@ -74,7 +75,7 @@ class MessageFragment : Fragment() {
         binding.chatMessagesRecyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.chatMessagesRecyclerView.adapter = adapter
 
-        // NEW: when the keyboard opens the list gets shorter, so stay on the latest message
+        // When the keyboard opens the list gets shorter, so stay on the latest message
         binding.chatMessagesRecyclerView.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, oldBottom ->
             if (bottom < oldBottom && adapter.itemCount > 0) {
                 binding.chatMessagesRecyclerView.post {
@@ -86,7 +87,7 @@ class MessageFragment : Fragment() {
         binding.emptyState.visibility = View.GONE
 
         // This screen has its own ViewModel, so it must start listening for live
-        // messages itself (only the chat list's ViewModel used to do it)
+        // messages, deletions and ticks itself
         viewModel.startListeningForMessages()
 
         if (chatArg != null) {
@@ -116,12 +117,28 @@ class MessageFragment : Fragment() {
                 .into(binding.profilePic)
         }
 
+        // Online / last seen under the name
+        viewModel.presence.observe(viewLifecycleOwner) { p ->
+            val label = if (p.online) "online" else p.lastSeen.toLastSeenLabel()
+            binding.statusTxt.text = label
+            binding.statusTxt.visibility = if (label.isEmpty()) View.GONE else View.VISIBLE
+        }
+
+        // Ask for the person's status once the socket is connected
+        val presenceUserID = (chatArg?.receiverID ?: contactArg?.userID)?.takeIf { it.isNotEmpty() }
+        if (presenceUserID != null) {
+            lifecycleScope.launch {
+                viewModel.connected.filter { it }.first()
+                viewModel.watchPresence(presenceUserID)
+            }
+        }
+
         viewModel.messages.observe(viewLifecycleOwner) { resource ->
             when (resource) {
                 is Resource.Success -> {
                     val results = resource.data ?: emptyList()
 
-                    // UPDATED: only jump to the bottom if you were already there,
+                    // Only jump to the bottom if you were already there,
                     // or if you just sent a message
                     val lm = binding.chatMessagesRecyclerView.layoutManager as LinearLayoutManager
                     val wasAtBottom = adapter.itemCount == 0 ||
@@ -283,6 +300,7 @@ class MessageFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        viewModel.stopWatchingPresence()
         actionMode?.finish()
         // Leave the chat room. Otherwise live events for this chat keep arriving after
         // you leave, and reloading them marks the chat as read on the server.
