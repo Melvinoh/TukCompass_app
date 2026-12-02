@@ -2,7 +2,11 @@ package com.project.tukcompass.socket
 
 import android.util.Log
 import com.project.tukcompass.models.ChatUpdate
+import com.project.tukcompass.models.MessageDeleted
 import com.project.tukcompass.models.MessageModel
+import com.project.tukcompass.models.MessageStatusUpdate
+import com.project.tukcompass.models.UserPresence
+import io.socket.client.Ack
 import io.socket.client.IO
 import io.socket.client.Socket
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,6 +31,18 @@ class SocketManager {
     // Live updates for the chat list ("chat_updated")
     private val _chatUpdates = MutableSharedFlow<ChatUpdate>(extraBufferCapacity = 64)
     val chatUpdates: SharedFlow<ChatUpdate> = _chatUpdates
+
+    // Messages removed by their sender ("message_deleted")
+    private val _deletedMessages = MutableSharedFlow<MessageDeleted>(extraBufferCapacity = 64)
+    val deletedMessages: SharedFlow<MessageDeleted> = _deletedMessages
+
+    // My messages became delivered or read ("messages_delivered" / "messages_read")
+    private val _statusUpdates = MutableSharedFlow<MessageStatusUpdate>(extraBufferCapacity = 64)
+    val statusUpdates: SharedFlow<MessageStatusUpdate> = _statusUpdates
+
+    // Someone went online or offline ("user_status")
+    private val _presence = MutableSharedFlow<UserPresence>(extraBufferCapacity = 64)
+    val presence: SharedFlow<UserPresence> = _presence
 
     // Chat rooms we joined, so we can re-join them after a reconnect
     private val joinedChats = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -74,7 +90,8 @@ class SocketManager {
                         mediaUrl = json.stringOrNull("mediaUrl"),
                         senderID = json.optString("senderID", ""),
                         senderName = json.optString("senderName", ""),
-                        profileUrl = json.stringOrNull("profileUrl")
+                        profileUrl = json.stringOrNull("profileUrl"),
+                        status = json.optString("status", "sent")
                     )
                     _incomingMessages.tryEmit(msg)
                 }
@@ -102,11 +119,81 @@ class SocketManager {
             }
         }
 
+        socket?.on("message_deleted") { args ->
+            try {
+                val json = args.firstOrNull() as? JSONObject
+                if (json != null) {
+                    _deletedMessages.tryEmit(
+                        MessageDeleted(
+                            chatID = json.optString("chatID", ""),
+                            messageID = json.optString("messageID", "")
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("SocketManager", "Error parsing message_deleted: ${e.message}")
+            }
+        }
+
+        socket?.on("messages_delivered") { args -> handleStatusEvent(args, "delivered") }
+        socket?.on("messages_read") { args -> handleStatusEvent(args, "read") }
+
+        socket?.on("user_status") { args ->
+            try {
+                val json = args.firstOrNull() as? JSONObject
+                if (json != null) {
+                    _presence.tryEmit(
+                        UserPresence(
+                            userID = json.optString("userID", ""),
+                            online = json.optBoolean("online", false),
+                            lastSeen = json.stringOrNull("lastSeen")
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("SocketManager", "Error parsing user_status: ${e.message}")
+            }
+        }
+
         socket?.on(Socket.EVENT_CONNECT_ERROR) { args ->
             Log.e("SocketManager", "❌ Connection error: ${args.joinToString()}")
         }
 
         socket?.connect()
+    }
+
+    private fun handleStatusEvent(args: Array<Any>, status: String) {
+        try {
+            val json = args.firstOrNull() as? JSONObject ?: return
+            _statusUpdates.tryEmit(
+                MessageStatusUpdate(
+                    chatID = json.optString("chatID", ""),
+                    userID = json.optString("userID", ""),
+                    status = status,
+                    at = json.optString("at", "")
+                )
+            )
+        } catch (e: Exception) {
+            Log.e("SocketManager", "Error parsing $status event: ${e.message}")
+        }
+    }
+
+    // Ask the server whether a person is online now, or when they were last seen
+    fun requestPresence(userID: String, onResult: (UserPresence) -> Unit) {
+        socket?.emit("get_status", userID, Ack { args ->
+            try {
+                val json = args.firstOrNull() as? JSONObject ?: return@Ack
+                onResult(
+                    UserPresence(
+                        userID = json.optString("userID", userID),
+                        online = json.optBoolean("online", false),
+                        lastSeen = json.stringOrNull("lastSeen")
+                    )
+                )
+            } catch (e: Exception) {
+                Log.e("SocketManager", "Error parsing get_status: ${e.message}")
+            }
+        })
     }
 
     fun disconnect() {
