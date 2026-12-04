@@ -2,7 +2,7 @@ package com.project.tukcompass.repositories
 
 import android.content.Context
 import android.net.Uri
-import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Log
 import com.project.tukcompass.Api
 import com.project.tukcompass.models.ClubSportReq
@@ -10,199 +10,153 @@ import com.project.tukcompass.models.ClubSportResponse
 import com.project.tukcompass.models.CommentReqData
 import com.project.tukcompass.models.CommentRequest
 import com.project.tukcompass.models.CommentResponse
+import com.project.tukcompass.models.CreatePostResponse
+import com.project.tukcompass.models.DeleteResponse
 import com.project.tukcompass.models.EnrollmentStatus
+import com.project.tukcompass.models.LikeResponse
 import com.project.tukcompass.models.PostResponse
+import com.project.tukcompass.models.SharePostRequest
+import com.project.tukcompass.models.SharePostResponse
 import com.project.tukcompass.utills.Resource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
+import org.json.JSONObject
+import retrofit2.Response
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 
 class ClubRepo @Inject constructor(private val api: Api) {
-    suspend fun getPosts(id: String) : Resource<PostResponse> {
 
+    // ---------- Posts ----------
+
+    suspend fun getPosts(id: String): Resource<PostResponse> =
+        call { api.getPosts(id) }
+
+    suspend fun createPost(
+        description: String,
+        clubID: String,
+        imageUri: Uri?,
+        context: Context
+    ): Resource<CreatePostResponse> {
+        var tempFile: File? = null
         return try {
-            val response = api.getPosts(id)
+            val textType = "text/plain".toMediaTypeOrNull()
+            val descriptionPart = description.toRequestBody(textType)
+            val clubIDPart = clubID.toRequestBody(textType)
 
-            if (response.isSuccessful) {
-                val body = response.body()
-                if (body != null) {
-                    Resource.Success(body)
-
-                } else {
-                    Resource.Error("Response body is null")
-                }
-            } else {
-                Resource.Error("Request failed with code ${response.code()}")
+            var imagePart: MultipartBody.Part? = null
+            if (imageUri != null) {
+                tempFile = withContext(Dispatchers.IO) { copyUriToCache(context, imageUri) }
+                val file = tempFile ?: return Resource.Error("Could not read the selected image")
+                val mime = context.contentResolver.getType(imageUri) ?: "image/*"
+                // The part name must match upload.single("image") on the server
+                imagePart = MultipartBody.Part.createFormData(
+                    "image", file.name, file.asRequestBody(mime.toMediaTypeOrNull())
+                )
             }
-        }catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
+
+            call { api.createPost(descriptionPart, imagePart, clubIDPart) }
+        } finally {
+            tempFile?.delete()
         }
     }
 
-    suspend fun createPost(description: String, clubID: String, imageUri: Uri?, context: Context): Resource<PostResponse> {
+    suspend fun deletePost(postID: String): Resource<DeleteResponse> =
+        call { api.deletePost(postID) }
+
+    suspend fun likePost(postID: String): Resource<LikeResponse> =
+        call { api.likePost(postID) }
+
+    suspend fun sharePost(postID: String, clubIDs: List<String>): Resource<SharePostResponse> =
+        call { api.sharePost(SharePostRequest(postID, clubIDs)) }
+
+    // ---------- Comments ----------
+
+    suspend fun getComments(postID: CommentRequest): Resource<CommentResponse> =
+        call { api.getComments(postID) }
+
+    suspend fun addComments(reqBody: CommentReqData): Resource<Unit> {
+        return when (val result = call { api.addComment(reqBody) }) {
+            is Resource.Success -> Resource.Success(Unit)
+            is Resource.Error -> Resource.Error(result.message)
+            else -> Resource.Error("Unexpected error")
+        }
+    }
+
+    suspend fun deleteComment(commentID: String): Resource<DeleteResponse> =
+        call { api.deleteComment(commentID) }
+
+    // ---------- Clubs & sports ----------
+
+    suspend fun enrollClubSport(clubSportID: ClubSportReq): Resource<EnrollmentStatus> =
+        call { api.enrollClubSport(clubSportID) }
+
+    suspend fun getMyClubs(): Resource<ClubSportResponse> =
+        call { api.getMyClubs() }
+
+    suspend fun getClubSport(): Resource<ClubSportResponse> =
+        call { api.getClubSports() }
+
+    // ---------- Helpers ----------
+
+    // One place for success / error / exception handling
+    private suspend fun <T> call(block: suspend () -> Response<T>): Resource<T> {
         return try {
-
-            val descriptionPart = description.toRequestBody("text/plain".toMediaTypeOrNull())
-            val clubIDPart = clubID.toRequestBody("text/plain".toMediaTypeOrNull())
-
-            val imagePart = imageUri?.let {
-                val file = File(getRealPathFromUri(context, it))
-                val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                MultipartBody.Part.createFormData("image", file.name, requestFile)
-            }
-            val response = api.createPost(descriptionPart, imagePart, clubIDPart )
+            val response = block()
             if (response.isSuccessful) {
-                response.body()?.let {
-                    Resource.Success(it)
-                } ?: Resource.Error("Response body is null")
+                val body = response.body()
+                if (body != null) Resource.Success(body)
+                else Resource.Error("Response body is null")
             } else {
-                Resource.Error("Failed with code ${response.code()}: ${response.message()}")
+                Resource.Error(errorText(response))
             }
-
         } catch (e: IOException) {
-            Log.e("CreatePostError", "IO: ${e.localizedMessage}")
+            Log.e("ClubRepo", "Network error: ${e.localizedMessage}")
             Resource.Error("Network Error: ${e.localizedMessage}")
         } catch (e: Exception) {
-            Log.e("CreatePostError", "Unknown: ${e.localizedMessage}")
+            Log.e("ClubRepo", "Unexpected error: ${e.localizedMessage}")
             Resource.Error("Unexpected Error: ${e.localizedMessage}")
         }
     }
 
-    suspend fun getComments( postID: CommentRequest): Resource<CommentResponse>{
-
-        return try {
-            val response = api.getComments(postID)
-            if (response.isSuccessful) {
-
-
-                val body = response.body()
-
-                Log.d("ClubAPI", "Response Body: ${response.body()}")
-                if (body != null) {
-                    Resource.Success(body)
-
-                } else {
-                    Resource.Error("Response body is null")
-                }
-            } else {
-                Resource.Error("Request failed with code ${response.code()}")
-            }
-        }catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
-        }
+    // Uses the server's own message (for example "Kindly enroll") when there is one
+    private fun <T> errorText(response: Response<T>): String {
+        val raw = try { response.errorBody()?.string() } catch (e: Exception) { null }
+        val serverMessage = raw?.let {
+            try { JSONObject(it).optString("message") } catch (e: Exception) { null }
+        }?.takeIf { it.isNotBlank() }
+        return serverMessage ?: "Request failed with code ${response.code()}"
     }
 
-    suspend fun addComments( reqBody: CommentReqData): Resource<CommentResponse>{
+    // Works with any content:// URI on every Android version
+    private fun copyUriToCache(context: Context, uri: Uri): File? {
         return try {
-            val response = api.addComment(reqBody)
-            if (response.isSuccessful) {
-                val body = response.body()
-
-                Log.d("ClubAPI", "Response Body: ${response.body()}")
-                if (body != null) {
-                    Resource.Success(body)
-
-                } else {
-                    Resource.Error("Response body is null")
-                }
-            } else {
-                Resource.Error("Request failed with code ${response.code()}")
-            }
-        }catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
-        }
-    }
-
-
-    suspend fun enrollClubSport( clubSportID : ClubSportReq): Resource<EnrollmentStatus>{
-
-        return try {
-            val response = api.enrollClubSport(clubSportID)
-            if (response.isSuccessful) {
-
-                val body = response.body()
-
-                Log.d("ClubAPI", "Response Body: ${response.body()}")
-                if (body != null) {
-                    Resource.Success(body)
-
-                } else {
-                    Resource.Error("Response body is null")
-                }
-            } else {
-                Resource.Error("Request failed with code ${response.code()}")
-            }
-        }catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
-        }
-    }
-
-
-
-
-
-    private fun getRealPathFromUri(context: Context, uri: Uri): String {
-        val projection = arrayOf(MediaStore.Images.Media.DATA)
-        val cursor = context.contentResolver.query(uri, projection, null, null, null)
-        cursor?.moveToFirst()
-        val columnIndex = cursor?.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
-        val path = cursor?.getString(columnIndex ?: 0)
-        cursor?.close()
-        return path ?: ""
-    }
-
-
-    suspend fun getMyClubs(): Resource<ClubSportResponse> {
-        return try {
-            val response = api.getMyClubs()
-            Log.d("club response", "Response Code: ${response.code()}, Message: ${response.message()}")
-
-            if (response.isSuccessful) {
-                Log.d("ClubAPI", "Response Body: ${response.body()!!.message}")
-                response.body()?.let {
-                    Resource.Success(it)
-                } ?: Resource.Error("Response body is null")
-            } else {
-                Resource.Error("Request failed with code ${response.code()} - ${response.message()}")
-            }
-        } catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
+            val name = queryDisplayName(context, uri) ?: "upload_${System.currentTimeMillis()}"
+            val file = File(context.cacheDir, name)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: return null
+            file
         } catch (e: Exception) {
-            Log.e("UnexpectedError", e.localizedMessage ?: "Unexpected Error")
-            Resource.Error("Unexpected Error: ${e.localizedMessage}")
+            Log.e("ClubRepo", "copyUriToCache failed: ${e.localizedMessage}")
+            null
         }
     }
 
-    suspend fun getClubSport(): Resource<ClubSportResponse> {
-        return try {
-            val response = api.getClubSports()
-            Log.d("club response", "Response Code: ${response.code()}, Message: ${response.message()}")
-
-            if (response.isSuccessful) {
-                Log.d("ClubAPI", "Response Body: ${response.body()!!.message}")
-                response.body()?.let {
-                    Resource.Success(it)
-                } ?: Resource.Error("Response body is null")
-            } else {
-                Resource.Error("Request failed with code ${response.code()} - ${response.message()}")
+    private fun queryDisplayName(context: Context, uri: Uri): String? {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index != -1) return cursor.getString(index)
+                }
             }
-        } catch (e: IOException) {
-            Log.e("NetworkError", e.localizedMessage ?: "IO Error")
-            Resource.Error("Network Error: ${e.localizedMessage}")
-        } catch (e: Exception) {
-            Log.e("UnexpectedError", e.localizedMessage ?: "Unexpected Error")
-            Resource.Error("Unexpected Error: ${e.localizedMessage}")
-        }
+        return null
     }
-
 }
