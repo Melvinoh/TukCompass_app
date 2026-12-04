@@ -11,14 +11,18 @@ import com.project.tukcompass.models.ContactsRes
 import com.project.tukcompass.models.CourseRequest
 import com.project.tukcompass.models.CourseResponse
 import com.project.tukcompass.models.CourseUnitsResponse
+import com.project.tukcompass.models.CreatePostResponse
 import com.project.tukcompass.models.DeleteResponse
 import com.project.tukcompass.models.EnrollmentStatus
 import com.project.tukcompass.models.EventResponse
+import com.project.tukcompass.models.LikeResponse
 import com.project.tukcompass.models.LoginModels
 import com.project.tukcompass.models.LoginResModel
 import com.project.tukcompass.models.MessageResponse
 import com.project.tukcompass.models.PostResponse
 import com.project.tukcompass.models.SendRes
+import com.project.tukcompass.models.SharePostRequest
+import com.project.tukcompass.models.SharePostResponse
 import com.project.tukcompass.models.SignupReqModel
 import com.project.tukcompass.models.SignupResModel
 import com.project.tukcompass.models.TimetableResponse
@@ -84,10 +88,21 @@ interface Api {
         @Part("description") description: RequestBody,
         @Part image: MultipartBody.Part?,
         @Part("clubID") clubID: RequestBody,
-    ): Response<PostResponse>
+    ): Response<CreatePostResponse>
 
     @GET("posts/getPosts/{id}")
     suspend fun getPosts(@Path("id") id: String): Response<PostResponse>
+
+    @DELETE("posts/deletePost/{id}")
+    suspend fun deletePost(@Path("id") postID: String): Response<DeleteResponse>
+
+    @POST("posts/sharePost")
+    suspend fun sharePost(@Body body: SharePostRequest): Response<SharePostResponse>
+
+    // ---------- Likes ----------
+
+    @POST("likes/likePost/{id}")
+    suspend fun likePost(@Path("id") postID: String): Response<LikeResponse>
 
     // ---------- Comments ----------
 
@@ -96,6 +111,9 @@ interface Api {
 
     @POST("comments/getComments")
     suspend fun getComments(@Body postID: CommentRequest): Response<CommentResponse>
+
+    @DELETE("comments/deleteComment/{id}")
+    suspend fun deleteComment(@Path("id") commentID: String): Response<DeleteResponse>
 
     // ---------- Academics ----------
 
