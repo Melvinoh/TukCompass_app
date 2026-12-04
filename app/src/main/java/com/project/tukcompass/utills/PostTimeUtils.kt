@@ -7,7 +7,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-// "just now", "5 min ago", "4 hr ago", "2 d ago", then "12 Nov 2026"
+// time formart
+
 fun String?.toTimeAgo(): String {
     if (this.isNullOrBlank()) return ""
     val instant = parseServerTime(this) ?: return ""
@@ -23,7 +24,7 @@ fun String?.toTimeAgo(): String {
     }
 }
 
-// Reads both "2026-12-04T10:00:00.000Z" and "2026-12-04 10:00:00" (UTC)
+
 private fun parseServerTime(text: String): Instant? {
     return try {
         Instant.parse(text)
