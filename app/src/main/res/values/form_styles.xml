@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Slim, faded-grey outlined field shared by every form -->
+    <style name="Widget.TukCompass.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense">
+        <item name="boxStrokeColor">@color/form_box_stroke</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">1.5dp</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="hintTextAppearance">@style/TextAppearance.TukCompass.Hint</item>
+        <item name="hintTextColor">#009344</item>
+        <item name="android:textColorHint">#8C8C8C</item>
+        <item name="endIconTint">#8C8C8C</item>
+    </style>
+
+    <!-- The text typed inside the field (the placeholder uses this size too) -->
+    <style name="Widget.TukCompass.TextInputEditText" parent="Widget.MaterialComponents.TextInputEditText.OutlinedBox.Dense">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:fontFamily">@font/maven_pro_medium</item>
+    </style>
+
+    <!-- The small label the placeholder shrinks into -->
+    <style name="TextAppearance.TukCompass.Hint" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">@font/maven_pro_medium</item>
+    </style>
+
+</resources>
