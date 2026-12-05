@@ -3,6 +3,8 @@ package com.project.tukcompass.activities
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -12,7 +14,7 @@ import com.project.tukcompass.models.LoginModels
 import com.project.tukcompass.models.UserModels
 import com.project.tukcompass.utills.EncryptedSharedPrefManager
 import com.project.tukcompass.utills.Resource
-import com.project.tukcompass.utills.applySystemBarsAndImePadding
+import com.project.tukcompass.utills.applyScreenInsets
 import com.project.tukcompass.viewModels.AuthViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -23,6 +25,9 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var sharedPrefManager: EncryptedSharedPrefManager
     private val viewModel: AuthViewModel by viewModels()
 
+    // Ignore old results that LiveData replays (for example after a rotation)
+    private var awaitingLogin = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -31,17 +36,22 @@ class LoginActivity : AppCompatActivity() {
         sharedPrefManager = EncryptedSharedPrefManager(this)
 
         setContentView(binding.root)
-        binding.root.applySystemBarsAndImePadding()
+
+        // Keep the form clear of the system bars and the keyboard
+        findViewById<View>(android.R.id.content).applyScreenInsets()
 
         observeLogin()
 
-        binding.btnLogin.setOnClickListener {
-            val regNo = binding.etRegNo.text.toString().trim()
-            val password = binding.etPassword.text.toString().trim()
+        binding.btnLogin.setOnClickListener { attemptLogin() }
 
-            if (!validate(regNo, password)) return@setOnClickListener
-
-            viewModel.login(LoginModels(regNo, password))
+        // The keyboard's Done key on the password field logs in
+        binding.etPassword.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                attemptLogin()
+                true
+            } else {
+                false
+            }
         }
 
         binding.txtSignUp.setOnClickListener {
@@ -49,11 +59,26 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    // Observe once, not on every button click
+    private fun attemptLogin() {
+        val regNo = binding.etRegNo.text.toString().trim()
+        val password = binding.etPassword.text.toString().trim()
+
+        if (!validate(regNo, password)) return
+
+        awaitingLogin = true
+        setLoading(true)
+        viewModel.login(LoginModels(regNo, password))
+    }
+
+    // Registered once. Before, a new observer was added on every tap of Login,
+    // so one login could run the success code several times.
     private fun observeLogin() {
         viewModel.loginResponse.observe(this) { response ->
+            if (!awaitingLogin) return@observe
+
             when (response) {
                 is Resource.Success -> {
+                    awaitingLogin = false
                     Toast.makeText(this, "Login successful", Toast.LENGTH_SHORT).show()
 
                     val user: UserModels = response.data.user
@@ -68,15 +93,19 @@ class LoginActivity : AppCompatActivity() {
                     finish()
                 }
                 is Resource.Error -> {
+                    awaitingLogin = false
+                    setLoading(false)
                     Toast.makeText(this, "Login failed: ${response.message}", Toast.LENGTH_SHORT).show()
-                    Log.d("error", "${response.message}")
-                }
-                is Resource.Loading -> {
-                    Toast.makeText(this, "Loading...", Toast.LENGTH_SHORT).show()
+                    Log.d("error", response.message)
                 }
                 else -> {}
             }
         }
+    }
+
+    private fun setLoading(loading: Boolean) {
+        binding.btnLogin.isEnabled = !loading
+        binding.btnLogin.alpha = if (loading) 0.6f else 1f
     }
 
     private fun validate(regNo: String, password: String): Boolean {
