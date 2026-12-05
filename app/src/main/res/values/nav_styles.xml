@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Pill highlight behind the selected icon -->
+    <style name="Widget.TukCompass.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">#E3F4EA</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">32dp</item>
+    </style>
+
+    <!-- Label text -->
+    <style name="TextAppearance.TukCompass.NavLabel" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:fontFamily">@font/maven_pro_medium</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+</resources>
