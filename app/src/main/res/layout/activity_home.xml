@@ -17,12 +17,18 @@
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="68dp"
         android:layout_gravity="bottom"
-        android:background="@android:color/white"
-        app:itemIconSize="30dp"
-        app:itemIconTint="@color/color"
-        app:itemPaddingTop="18dp"
+        android:background="@drawable/nav_bar_background"
+        android:elevation="12dp"
+        app:itemActiveIndicatorStyle="@style/Widget.TukCompass.NavIndicator"
+        app:itemIconSize="24dp"
+        app:itemIconTint="@color/nav_item_color"
+        app:itemPaddingBottom="8dp"
+        app:itemPaddingTop="8dp"
+        app:itemTextAppearanceActive="@style/TextAppearance.TukCompass.NavLabel"
+        app:itemTextAppearanceInactive="@style/TextAppearance.TukCompass.NavLabel"
+        app:itemTextColor="@color/nav_item_color"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/navigation_bar" />
 
