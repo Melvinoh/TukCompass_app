@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_marginBottom="16dp"
-    android:layout_height="wrap_content">
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -13,183 +14,216 @@
         android:background="@drawable/white2_bg"
         android:orientation="vertical"
         android:padding="2dp"
-        android:weightSum="4"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
+        <!-- Shown only when the post was shared into this club -->
+        <LinearLayout
+            android:id="@+id/sharedRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="8dp"
+            android:visibility="gone">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/share_outlined"
+                app:tint="#666666" />
+
+            <TextView
+                android:id="@+id/sharedTxt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:textColor="#666666"
+                android:textSize="12sp"
+                tools:text="Shared by Jane Doe" />
+        </LinearLayout>
+
+        <!-- Author row -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="10dp"
-            android:layout_weight="1">
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <de.hdodenhof.circleimageview.CircleImageView
                 android:id="@+id/profilePic"
                 android:layout_width="35dp"
                 android:layout_height="35dp"
                 android:background="@drawable/round_bd"
-                android:src="@drawable/cultural"
-                app:circularflow_radiusInDP="10dp"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+                android:scaleType="centerCrop"
+                tools:src="@drawable/cultural" />
 
             <LinearLayout
-                android:id="@+id/linearLayout3"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="20dp"
-                android:orientation="vertical"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/profilePic"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.545">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/nameTxt"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="2dp"
-                    android:text="Muturi Melvin" />
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#1C1C1C"
+                    android:textStyle="bold"
+                    tools:text="Muturi Melvin" />
 
                 <TextView
                     android:id="@+id/timeTxt"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="4hr ago" />
-
+                    android:textColor="#666666"
+                    android:textSize="12sp"
+                    tools:text="4 hr ago" />
             </LinearLayout>
 
-            <com.google.android.material.imageview.ShapeableImageView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:scaleType="centerCrop"
+            <!-- Only visible on your own posts -->
+            <ImageView
+                android:id="@+id/moreBtn"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="More options"
+                android:padding="8dp"
+                android:rotation="90"
                 android:src="@drawable/three_dots"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintHorizontal_bias="0.924"
-                app:layout_constraintStart_toEndOf="@+id/linearLayout3"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.615" />
-        </androidx.constraintlayout.widget.ConstraintLayout>
+                android:visibility="gone" />
+        </LinearLayout>
 
+        <!-- Post text (hidden for image-only posts) -->
         <TextView
             android:id="@+id/message"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginVertical="10dp"
-            android:layout_marginHorizontal="10dp"
-
-            android:layout_weight="1"
-            android:text="Material Design is a design system built and supported by Google design. I just like getting their ass kicked by this unbeatable beast" />
-
-        <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginHorizontal="10dp"
+            android:layout_marginVertical="10dp"
+            android:textColor="#1C1C1C"
+            tools:text="Material Design is a design system built and supported by Google." />
+
+        <!-- Post image (hidden for text-only posts) -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/postImage"
                 android:layout_width="0dp"
                 android:layout_height="0dp"
+                android:contentDescription="Post image"
                 android:scaleType="centerCrop"
-                android:src="@drawable/tuk_2"
+                android:visibility="gone"
                 app:layout_constraintDimensionRatio="3:2"
-                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-
+                app:layout_constraintTop_toTopOf="parent"
+                tools:src="@drawable/tuk_2" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="10dp"
+            android:layout_marginTop="8dp"
+            android:background="#22808080" />
+
+        <!-- Actions: like, comment, share -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginVertical="20dp"
-            android:layout_weight="1"
-            android:layout_marginHorizontal="10dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:layout_marginHorizontal="6dp"
+            android:orientation="horizontal">
 
             <LinearLayout
-                android:layout_width="105dp"
+                android:id="@+id/likeBtn"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="10dp"
-                android:layout_marginBottom="4dp"
-                android:layout_weight="0.5"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:padding="12dp">
 
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="10dp"
-                    android:src="@drawable/favourite_outlined"
-                    app:strokeColor="@color/green" />
+                <ImageView
+                    android:id="@+id/likeIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="Like"
+                    android:src="@drawable/favourite_outlined" />
 
                 <TextView
                     android:id="@+id/likesTxt"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
-                    android:text="0 likes" />
+                    android:layout_marginStart="8dp"
+                    android:text="0"
+                    android:textColor="#1C1C1C"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/comments"
-                android:layout_width="wrap_content"
+                android:id="@+id/commentBtn"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="10dp"
-                android:layout_marginBottom="4dp"
-                android:layout_weight="2"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
                 android:gravity="center"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:padding="12dp">
 
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="10dp"
-                    android:src="@drawable/comment"
-                    app:strokeColor="@color/green" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="Comments"
+                    android:src="@drawable/comment" />
 
                 <TextView
                     android:id="@+id/commentsTxt"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
-                    android:text="0comments" />
+                    android:layout_marginStart="8dp"
+                    android:text="0"
+                    android:textColor="#1C1C1C"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/shareBtn"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="4dp"
-                android:layout_weight="0.5"
-                android:gravity="end"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:padding="12dp">
 
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="10dp"
-                    android:src="@drawable/share_outlined"
-                    app:strokeColor="@color/green" />
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="Share"
+                    android:src="@drawable/share_outlined" />
 
                 <TextView
                     android:id="@+id/sharesTxt"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textSize="12sp"
-                    android:text=" 0 shares" />
+                    android:layout_marginStart="8dp"
+                    android:text="Share"
+                    android:textColor="#1C1C1C"
+                    android:textSize="12sp" />
             </LinearLayout>
-
-
         </LinearLayout>
-
 
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
