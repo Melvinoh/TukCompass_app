@@ -18,7 +18,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.project.tukcompass.R
-import com.project.tukcompass.adapters.CommentListAdapter
+import com.project.tukcompass.adapters.CommentsAdapter
 import com.project.tukcompass.databinding.BottomsheetCommentsBinding
 import com.project.tukcompass.models.CommentModel
 import com.project.tukcompass.utills.EncryptedSharedPrefManager
@@ -37,7 +37,7 @@ class BottomsheetCommentFragment : BottomSheetDialogFragment() {
     // The SAME ViewModel as ClubFragment, so the comment count on the post card updates too
     private val viewModel: ClubViewModel by viewModels({ requireParentFragment() })
 
-    private lateinit var adapter: CommentListAdapter
+    private lateinit var adapter: CommentsAdapter
     private lateinit var postId: String
 
     override fun onCreateView(
@@ -57,7 +57,7 @@ class BottomsheetCommentFragment : BottomSheetDialogFragment() {
 
         val user = EncryptedSharedPrefManager(requireContext()).getUser()
 
-        adapter = CommentListAdapter(
+        adapter = CommentsAdapter(
             currentUserID = user?.userID.orEmpty(),
             postOwnerID = postOwnerId,
             onDelete = { comment -> confirmDelete(comment) }
@@ -81,6 +81,7 @@ class BottomsheetCommentFragment : BottomSheetDialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        // Resize for the keyboard and open fully, so the input stays visible
         dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         (dialog as? BottomSheetDialog)?.behavior?.apply {
             state = BottomSheetBehavior.STATE_EXPANDED
