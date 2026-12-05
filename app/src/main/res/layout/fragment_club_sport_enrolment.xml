@@ -15,7 +15,7 @@
         android:orientation="horizontal"
         android:paddingBottom="8dp"
         android:paddingHorizontal="8dp"
-        android:paddingTop="40dp">
+        >
 
         <ImageView
             android:id="@+id/backBtn"
