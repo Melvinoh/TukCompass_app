@@ -38,7 +38,8 @@
             android:layout_marginStart="16dp"
             android:layout_gravity="center_horizontal"
             android:text="Chat Messages"
-            android:textSize="20sp"
+            android:fontFamily="@font/maven_pro_medium"
+            android:textSize="18sp"
             android:textStyle="bold" />
 
         <ImageView
