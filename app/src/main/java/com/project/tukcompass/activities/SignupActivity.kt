@@ -6,11 +6,12 @@ import android.util.Log
 import android.util.Patterns
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import com.project.tukcompass.databinding.ActivitySignupBinding
 import com.project.tukcompass.models.SignupReqModel
 import com.project.tukcompass.utills.Resource
+import com.project.tukcompass.utills.applySystemBarsAndImePadding
 import com.project.tukcompass.viewModels.AuthViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -25,6 +26,9 @@ class SignupActivity : AppCompatActivity() {
         enableEdgeToEdge()
         binding = ActivitySignupBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarsAndImePadding()
+
+        observeSignup()
 
         binding.btnSignUp.setOnClickListener {
             val fname = binding.etFirstName.text.toString().trim()
@@ -37,35 +41,43 @@ class SignupActivity : AppCompatActivity() {
             val password = binding.etPassword.text.toString()
             val confirmPassword = binding.etConfirmPassword.text.toString()
 
-            if (!validateInput(fname, sname, email, regNo, role, courseName, password, confirmPassword)) return@setOnClickListener
+            if (!validateInput(fname, sname, email, regNo, role, courseName, password, confirmPassword)) {
+                return@setOnClickListener
+            }
 
             val signupRequest = SignupReqModel(
                 fname, sname, email, regNo, role, courseName, "", enrolmentYear, password, confirmPassword
             )
             viewModel.signup(signupRequest)
-
-            viewModel.signupResponse.observe(this) { response ->
-               when(response){
-                   is Resource.Success -> {
-                       Toast.makeText(this, "Signup successful", Toast.LENGTH_SHORT).show()
-                       val user = response.data.new_user
-                       Log.d("UserLog", "${user}")
-                       startActivity(Intent(this, LoginActivity::class.java))
-                   }
-                   is Resource.Error -> {
-                       Toast.makeText(this, "Signup failed: ${response.message}", Toast.LENGTH_SHORT).show()
-                   }
-                   is Resource.Loading -> {
-                       Toast.makeText(this, "Loading...", Toast.LENGTH_SHORT).show()
-                   } else -> {}
-               }
-            }
         }
-        binding.tvLoginLink.setOnClickListener{
-            val intent = Intent(this, LoginActivity::class.java)
-            startActivity(intent)
+
+        binding.tvLoginLink.setOnClickListener {
+            startActivity(Intent(this, LoginActivity::class.java))
         }
     }
+
+    // Observe once, not on every button click
+    private fun observeSignup() {
+        viewModel.signupResponse.observe(this) { response ->
+            when (response) {
+                is Resource.Success -> {
+                    Toast.makeText(this, "Signup successful", Toast.LENGTH_SHORT).show()
+                    val user = response.data.new_user
+                    Log.d("UserLog", "$user")
+                    startActivity(Intent(this, LoginActivity::class.java))
+                    finish()
+                }
+                is Resource.Error -> {
+                    Toast.makeText(this, "Signup failed: ${response.message}", Toast.LENGTH_SHORT).show()
+                }
+                is Resource.Loading -> {
+                    Toast.makeText(this, "Loading...", Toast.LENGTH_SHORT).show()
+                }
+                else -> {}
+            }
+        }
+    }
+
     private fun validateInput(
         fname: String,
         lname: String,
@@ -77,11 +89,6 @@ class SignupActivity : AppCompatActivity() {
         confirmPassword: String
     ): Boolean {
         return when {
-            !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> {
-                binding.etEmail.error = "Invalid email"
-                binding.etEmail.requestFocus()
-                false
-            }
             fname.isEmpty() -> {
                 binding.etFirstName.error = "First name required"
                 binding.etFirstName.requestFocus()
@@ -90,6 +97,11 @@ class SignupActivity : AppCompatActivity() {
             lname.isEmpty() -> {
                 binding.etLastName.error = "Last name required"
                 binding.etLastName.requestFocus()
+                false
+            }
+            !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> {
+                binding.etEmail.error = "Invalid email"
+                binding.etEmail.requestFocus()
                 false
             }
             regNo.isEmpty() -> {
