@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# IDE metadata for the language servers (Gradle Android Builder)
+.project
+.classpath
+kls-classpath.sh

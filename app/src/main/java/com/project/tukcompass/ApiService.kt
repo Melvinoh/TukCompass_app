@@ -1,5 +1,7 @@
 package com.project.tukcompass
 
+import com.project.tukcompass.models.SignupCoursesResponse
+import com.project.tukcompass.models.SignupDepartmentsResponse
 import com.project.tukcompass.models.AnnouncementResponse
 import com.project.tukcompass.models.ChatResponse
 import com.project.tukcompass.models.ClubSportReq
@@ -49,6 +51,14 @@ interface Api {
 
     @POST("auth/login")
     suspend fun login(@Body reqBody: LoginModels): Response<LoginResModel>
+
+  
+    @GET("registration/getCourses")
+    suspend fun getSignupCourses(): Response<SignupCoursesResponse>
+
+    @GET("registration/getDepartments")
+    suspend fun getSignupDepartments(): Response<SignupDepartmentsResponse>
+
 
     // ---------- Events & announcements ----------
 

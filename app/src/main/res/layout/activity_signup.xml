@@ -11,7 +11,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
         android:paddingHorizontal="24dp"
@@ -37,7 +37,6 @@
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="13sp" />
 
-        <!-- First and second name side by side -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -98,7 +97,28 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Role dropdown -->
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.TukCompass.TextInputLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:hint="Select account role"
+            app:endIconMode="dropdown_menu">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/etRole"
+                style="@style/Widget.TukCompass.TextInputEditText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:focusable="false"
+                android:clickable="true" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- User ID / registration number -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/regNumberLayout"
             style="@style/Widget.TukCompass.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -115,41 +135,29 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Student-only course -->
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/courseContainer"
             style="@style/Widget.TukCompass.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="14dp"
-            android:hint="Role">
+            android:hint="Select course"
+            app:endIconMode="dropdown_menu">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etRole"
-                style="@style/Widget.TukCompass.TextInputEditText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="text"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.TukCompass.TextInputLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
-            android:hint="Course name">
-
-            <com.google.android.material.textfield.TextInputEditText
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/etCourse"
                 style="@style/Widget.TukCompass.TextInputEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:imeOptions="actionNext"
-                android:inputType="textCapWords"
-                android:maxLines="1" />
+                android:inputType="none"
+                android:focusable="false"
+                android:clickable="true" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Student-only enrolment year -->
         <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/yearContainer"
             style="@style/Widget.TukCompass.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -164,6 +172,44 @@
                 android:imeOptions="actionNext"
                 android:inputType="number"
                 android:maxLength="4"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Lecturer-only department -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/departmentContainer"
+            style="@style/Widget.TukCompass.TextInputLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:hint="Select department"
+            app:endIconMode="dropdown_menu">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/etDepartment"
+                style="@style/Widget.TukCompass.TextInputEditText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:focusable="false"
+                android:clickable="true" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Admin-only invitation code -->
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/adminCodeContainer"
+            style="@style/Widget.TukCompass.TextInputLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:hint="Admin invitation code">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etAdminInviteCode"
+                style="@style/Widget.TukCompass.TextInputEditText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textPassword"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
